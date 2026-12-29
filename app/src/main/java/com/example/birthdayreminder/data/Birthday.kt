@@ -3,9 +3,12 @@ package com.example.birthdayreminder.data
 import java.time.LocalDate
 
 data class Birthday(
-    val id: String, // Unique ID for list keys
+    val id: String,
     val name: String,
     val date: LocalDate,
     val gender: String? = null,
-    val originalLine: String // Store original line for editing
+    val photoPath: String? = null,
+    val categoryIds: Set<String> = emptySet(),
+    val reminderConfig: PersonReminderConfig = PersonReminderConfig(),
+    val originalLine: String = ""
 )

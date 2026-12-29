@@ -8,7 +8,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.example.birthdayreminder"
+        applicationId = "com.example.reminder"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

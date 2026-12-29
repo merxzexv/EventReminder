@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -42,12 +42,13 @@ import com.example.birthdayreminder.data.DataStoreManager
 import com.example.birthdayreminder.navigation.NavigationGraph
 import com.example.birthdayreminder.navigation.Screen
 import com.example.birthdayreminder.notifications.AlarmReceiver
+import com.example.birthdayreminder.ui.OnboardingScreen
 import com.example.birthdayreminder.ui.theme.BirthdayReminderTheme
 import com.example.birthdayreminder.viewmodel.BirthdayViewModel
 import com.example.birthdayreminder.viewmodel.BirthdayViewModelFactory
 
 class MainActivity : ComponentActivity() {
-    
+
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { isGranted: Boolean ->
@@ -58,22 +59,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         enableEdgeToEdge()
-        
-        val repository = BirthdayRepository(DataStoreManager(applicationContext))
-        
-        // Initial setup for notifications and alarms
+
+        val repository = BirthdayRepository(applicationContext, DataStoreManager(applicationContext))
+
         checkAndRequestNotificationPermission()
 
         setContent {
             val birthdayViewModel: BirthdayViewModel = viewModel(
-                factory = BirthdayViewModelFactory(repository),
+                factory = BirthdayViewModelFactory(applicationContext, repository),
             )
-            
+
             val darkMode by birthdayViewModel.darkMode.collectAsStateWithLifecycle()
             val dynamicColors by birthdayViewModel.dynamicColors.collectAsStateWithLifecycle()
-            
+            val accentColor by birthdayViewModel.accentColor.collectAsStateWithLifecycle()
+            val onboardingCompleted by birthdayViewModel.onboardingCompleted.collectAsStateWithLifecycle()
+
             val isDarkTheme = when (darkMode) {
                 "dark" -> true
                 "light" -> false
@@ -83,8 +85,13 @@ class MainActivity : ComponentActivity() {
             BirthdayReminderTheme(
                 darkTheme = isDarkTheme,
                 dynamicColor = dynamicColors,
+                accentColorHex = accentColor
             ) {
-                BirthdayAppContent(birthdayViewModel)
+                when (onboardingCompleted) {
+                    false -> OnboardingScreen(viewModel = birthdayViewModel)
+                    true -> BirthdayAppContent(birthdayViewModel)
+                    null -> {}
+                }
             }
         }
     }
@@ -109,7 +116,7 @@ fun BirthdayAppContent(birthdayViewModel: BirthdayViewModel) {
         listOf(
             NavigationItem(R.string.nav_home, Screen.Home.route, Icons.Default.Home),
             NavigationItem(R.string.nav_calendar, Screen.Calendar.route, Icons.Default.CalendarMonth),
-            NavigationItem(R.string.nav_search, Screen.Search.route, Icons.Default.Search),
+            NavigationItem(R.string.nav_search, Screen.Search.route, Icons.Default.People),
             NavigationItem(R.string.nav_settings, Screen.Settings.route, Icons.Default.Settings),
         )
     }
@@ -121,7 +128,7 @@ fun BirthdayAppContent(birthdayViewModel: BirthdayViewModel) {
         }
     ) { innerPadding: PaddingValues ->
         NavigationGraph(
-            navController = navController, 
+            navController = navController,
             viewModel = birthdayViewModel,
             modifier = Modifier
                 .fillMaxSize()
@@ -142,7 +149,7 @@ fun BirthdayNavigationBar(
         items.forEach { item ->
             val label = stringResource(item.labelResId)
             val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
-            
+
             NavigationBarItem(
                 icon = { Icon(item.icon, contentDescription = null) },
                 label = { Text(label) },

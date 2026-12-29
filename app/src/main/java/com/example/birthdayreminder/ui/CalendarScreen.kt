@@ -7,11 +7,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,11 +22,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.birthdayreminder.data.Birthday
 import com.example.birthdayreminder.domain.BirthdayCalculator
 import com.example.birthdayreminder.ui.components.BirthdayCard
+import com.example.birthdayreminder.ui.components.PersonEditorSheet
 import com.example.birthdayreminder.viewmodel.BirthdayViewModel
 import java.time.LocalDate
-import java.time.MonthDay
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
@@ -35,55 +37,119 @@ fun CalendarScreen(viewModel: BirthdayViewModel) {
     var currentMonth by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val birthdays by viewModel.birthdays.collectAsStateWithLifecycle()
-    
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val defaultSchedule by viewModel.defaultReminderSchedule.collectAsStateWithLifecycle()
+    val compactCards by viewModel.compactCards.collectAsStateWithLifecycle()
+
+    val categoriesById = remember(categories) { categories.associateBy { it.id } }
+    var editingBirthday by remember { mutableStateOf<Birthday?>(null) }
+    var isAddingForSelectedDate by remember { mutableStateOf(false) }
+
     val birthdaysOnSelectedDate = remember(selectedDate, birthdays) {
         BirthdayCalculator.getBirthdaysOnDate(birthdays, selectedDate)
     }
 
-    // Pre-calculate birthdays in the current month for faster grid rendering
     val birthdaysInCurrentMonth = remember(currentMonth, birthdays) {
         birthdays.filter { it.date.month == currentMonth.month }
             .map { it.date.dayOfMonth }
             .toSet()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        CalendarHeader(
-            currentMonth = currentMonth,
-            onPreviousMonth = { currentMonth = currentMonth.minusMonths(1) },
-            onNextMonth = { currentMonth = currentMonth.plusMonths(1) }
-        )
-        
-        CalendarGrid(
-            currentMonth = currentMonth,
-            selectedDate = selectedDate,
-            onDateSelected = { selectedDate = it },
-            birthdayDays = birthdaysInCurrentMonth
-        )
-        
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-        
-        Text(
-            text = "Birthdays on ${selectedDate.dayOfMonth} ${selectedDate.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (birthdaysOnSelectedDate.isEmpty()) {
-                item {
-                    Text("No birthdays on this date", style = MaterialTheme.typography.bodyMedium)
-                }
-            } else {
-                items(birthdaysOnSelectedDate, key = { it.id }) { birthday ->
-                    BirthdayCard(birthday = birthday, today = LocalDate.now())
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            CalendarHeader(
+                currentMonth = currentMonth,
+                onPreviousMonth = { currentMonth = currentMonth.minusMonths(1) },
+                onNextMonth = { currentMonth = currentMonth.plusMonths(1) }
+            )
+
+            CalendarGrid(
+                currentMonth = currentMonth,
+                selectedDate = selectedDate,
+                onDateSelected = { selectedDate = it },
+                birthdayDays = birthdaysInCurrentMonth
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Birthdays on ${selectedDate.dayOfMonth} ${selectedDate.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 84.dp)
+            ) {
+                if (birthdaysOnSelectedDate.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No birthdays on this date",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+                } else {
+                    itemsIndexed(birthdaysOnSelectedDate, key = { _, b -> b.id }) { index, birthday ->
+                        BirthdayCard(
+                            birthday = birthday,
+                            today = LocalDate.now(),
+                            categoriesById = categoriesById,
+                            showDivider = index < birthdaysOnSelectedDate.lastIndex,
+                            compact = compactCards,
+                            onClick = { editingBirthday = birthday }
+                        )
+                    }
                 }
             }
         }
+
+        FloatingActionButton(
+            onClick = { isAddingForSelectedDate = true },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Add birthday on selected date")
+        }
+    }
+
+    if (isAddingForSelectedDate || editingBirthday != null) {
+        PersonEditorSheet(
+            initialBirthday = editingBirthday,
+            initialDate = selectedDate,
+            categories = categories,
+            defaultSchedule = defaultSchedule,
+            onSave = { saved ->
+                viewModel.saveBirthday(saved)
+                isAddingForSelectedDate = false
+                editingBirthday = null
+            },
+            onDelete = if (editingBirthday != null) {
+                { toDelete ->
+                    viewModel.deleteBirthdays(setOf(toDelete.id))
+                    editingBirthday = null
+                }
+            } else null,
+            onSaveCategory = { viewModel.saveCategory(it) },
+            onDismiss = {
+                isAddingForSelectedDate = false
+                editingBirthday = null
+            }
+        )
     }
 }
 
@@ -96,7 +162,7 @@ fun CalendarHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -121,8 +187,8 @@ fun CalendarGrid(
     birthdayDays: Set<Int>
 ) {
     val daysInMonth = currentMonth.lengthOfMonth()
-    val firstDayOfMonth = currentMonth.atDay(1).dayOfWeek.value % 7 // 0 for Sunday
-    
+    val firstDayOfMonth = currentMonth.atDay(1).dayOfWeek.value % 7
+
     val days = remember(currentMonth) { (1..daysInMonth).toList() }
     val placeholders = remember(firstDayOfMonth) { (0 until firstDayOfMonth).toList() }
 
@@ -137,9 +203,9 @@ fun CalendarGrid(
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(7),
             modifier = Modifier.heightIn(max = 360.dp)
@@ -151,7 +217,7 @@ fun CalendarGrid(
                 val date = currentMonth.atDay(day)
                 val isSelected = date == selectedDate
                 val hasBirthday = birthdayDays.contains(day)
-                
+
                 Box(
                     modifier = Modifier
                         .aspectRatio(1f)

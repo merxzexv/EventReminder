@@ -10,9 +10,13 @@ local.properties
 .idea/
 *.iml
 
-# APK files
+# APK & Keystore files
 *.apk
 *.aab
+app/release/
+keystore/
+*.jks
+*.keystore
 
 # Native build files
 .externalNativeBuild/

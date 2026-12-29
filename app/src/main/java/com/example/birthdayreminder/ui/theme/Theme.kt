@@ -1,6 +1,5 @@
 package com.example.birthdayreminder.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +8,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
@@ -21,23 +22,13 @@ private val LightColorScheme = lightColorScheme(
     primary = Purple40,
     secondary = PurpleGrey40,
     tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
 )
 
 @Composable
 fun BirthdayReminderTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
     dynamicColor: Boolean = true,
+    accentColorHex: Long = 0xFF6650A4L,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -46,8 +37,24 @@ fun BirthdayReminderTheme(
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        darkTheme -> {
+            val base = Color(accentColorHex)
+            val lightAccent = lerp(base, Color.White, 0.35f)
+            DarkColorScheme.copy(
+                primary = lightAccent,
+                primaryContainer = base.copy(alpha = 0.35f),
+                onPrimaryContainer = Color.White
+            )
+        }
+
+        else -> {
+            val base = Color(accentColorHex)
+            LightColorScheme.copy(
+                primary = base,
+                primaryContainer = lerp(base, Color.White, 0.82f),
+                onPrimaryContainer = lerp(base, Color.Black, 0.65f)
+            )
+        }
     }
 
     MaterialTheme(
